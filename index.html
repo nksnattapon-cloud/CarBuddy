@@ -34,7 +34,7 @@ const SYSTEMS=[
 ['ระบบรถไฟฟ้า EV',['แบตเตอรี่แรงดันสูง','มอเตอร์และชุดขับเคลื่อน','น้ำมันชุดขับเคลื่อน','พอร์ตชาร์จ','ระบบหล่อเย็นแบตเตอรี่']],
 ['ระบบช่วยขับขี่ ADAS',['กล้อง','เรดาร์','เซ็นเซอร์','การปรับเทียบระบบ']]
 ].map(([name,items],i)=>({id:i,name,items}));
-const TYPES=['เก๋ง Sedan','กระบะตอนเดียว','กระบะ 4 ประตู','SUV','Hatchback','รถตู้ / MPV','รถเก๋งคลาสสิก','กระบะคลาสสิก','รถสปอร์ต','รถไฟฟ้า'];
+const TYPES=['เก๋ง Sedan','กระบะตอนเดียว','กระบะแค็บ','กระบะ 4 ประตู','SUV','Hatchback','รถตู้ / MPV','รถเก๋งคลาสสิก','กระบะคลาสสิก','รถสปอร์ต','รถไฟฟ้า'];
 const CHECKS={
 'ก่อนเดินทางไกล':['แรงดันและสภาพยาง','ยางอะไหล่และอุปกรณ์','ระดับของเหลวตามคู่มือ','ไฟส่องสว่างและที่ปัดน้ำฝน','เบรกและพวงมาลัย','ไม่มีไฟเตือนผิดปกติ','เอกสารและอุปกรณ์ฉุกเฉิน'],
 'ก่อนซื้อรถมือสอง':['ตรวจ VIN และเอกสาร','ขอประวัติซ่อมและเช็กระยะ','ตรวจรอยชน สนิม และน้ำท่วม','ตรวจเครื่องยนต์และระบบส่งกำลังโดยช่าง','ทดสอบเบรกและช่วงล่างโดยช่าง','ตรวจสภาพยางและระบบไฟ','สแกนระบบตามชนิดรถ','ตรวจภาระผูกพันและประวัติการครอบครอง']
@@ -54,7 +54,7 @@ function createCar(canvas,type,paint){
  function loft(rings,col,metal){for(let i=1;i<rings.length;i++)for(let j=0;j<rings[i].length;j++){let k=(j+1)%rings[i].length;quad(rings[i-1][j],rings[i-1][k],rings[i][k],rings[i][j],col,metal)}for(const r of [rings[0],rings.at(-1)])for(let i=1;i<r.length-1;i++)tri(r[0],r[i],r[i+1],col,metal)}
  function box(x,y,z,L,H,W,col,metal=.1){let p=(dx,dy,dz)=>[x+L*dx/2,y+H*dy/2,z+W*dz/2];for(let a of [[p(-1,-1,-1),p(1,-1,-1),p(1,1,-1),p(-1,1,-1)],[p(-1,-1,1),p(-1,1,1),p(1,1,1),p(1,-1,1)],[p(-1,1,-1),p(1,1,-1),p(1,1,1),p(-1,1,1)],[p(-1,-1,-1),p(-1,-1,1),p(1,-1,1),p(1,-1,-1)],[p(1,-1,-1),p(1,-1,1),p(1,1,1),p(1,1,-1)],[p(-1,-1,-1),p(-1,1,-1),p(-1,1,1),p(-1,-1,1)]])quad(...a,col,metal)}
  function ringWheel(x,y,z,profile,col,metal){let N=56;for(let j=0;j<profile.length-1;j++)for(let i=0;i<N;i++){let t=i*2*Math.PI/N,u=(i+1)*2*Math.PI/N;let [r,a]=profile[j],[s,b]=profile[j+1];const p=(r,a,t)=>[x+Math.sin(t)*r,y+Math.cos(t)*r,z+a];quad(p(r,a,t),p(r,a,u),p(s,b,u),p(s,b,t),col,metal)}}
- const pickup=type.includes('กระบะ'), classic=type.includes('คลาสสิก'),van=type.includes('ตู้'),suv=type==='SUV'||type==='รถไฟฟ้า',hatch=type.includes('Hatchback'),sport=type==='รถสปอร์ต',tall=suv||pickup||van;
+ const pickup=type.includes('กระบะ'),extendedCab=pickup&&type.includes('แค็บ'),singleCab=pickup&&type.includes('ตอนเดียว'), classic=type.includes('คลาสสิก'),van=type.includes('ตู้'),suv=type==='SUV'||type==='รถไฟฟ้า',hatch=type.includes('Hatchback'),sport=type==='รถสปอร์ต',tall=suv||pickup||van;
  let L=pickup?2.46:van?2.42:hatch?1.98:2.28,W=pickup?.90:van?.97:suv?.95:.89,wX=L*.62, R=tall?.44:.37,cy=R+.02;
  let belt=tall?1.31:1.08,roof=van?2.07:pickup?1.99:suv?1.98:sport?1.49:classic?1.72:1.78;
  let xs=[-L,-L+.10,-L+.24,-wX-R-.11,-wX-R,-wX-R*.7,-wX,-wX+R*.7,-wX+R,-wX+R+.13,-.2,.2,wX-R-.13,wX-R,wX-R*.7,wX,wX+R*.7,wX+R,wX+R+.11,L-.22,L-.10,L].sort((a,b)=>a-b).filter((x,i,arr)=>i===0||x-arr[i-1]>.004);
@@ -64,29 +64,43 @@ function createCar(canvas,type,paint){
  // lower shell, with sculpted shoulders and curved wheel cutouts
  let rings=xs.map(x=>{let a=arch(x),b=top(x),w=width(x);return [[x,.28,-w*.60],[x,a,-w*.87],[x,a+.055,-w],[x,b-.16,-w],[x,b-.035,-w*.93],[x,b,-w*.76],[x,b+.015,0],[x,b,w*.76],[x,b-.035,w*.93],[x,b-.16,w],[x,a+.055,w],[x,a,w*.87],[x,.28,w*.60]]});loft(rings,body,.72);
  // cabin silhouette: roof extends to rear in SUV / hatch, open bed on pickup
- let rear=pickup?-.69:suv||van||hatch?-L+.27:classic?-1.40:-1.30;
+ let rear=pickup?(singleCab?-.18:extendedCab?-.47:-.69):suv||van||hatch?-L+.27:classic?-1.40:-1.30;
  let front=van?L-.33:.92;
  let rf=van?front-.20:front-.54, rr=pickup?rear+.20:rear+(suv||hatch||van?.26:.59);
- if(pickup&&type.includes('ตอนเดียว'))rear=-.18,rr=.02;
+ if(singleCab)rr=rear+.20;
+ if(extendedCab)rr=rear+.19;
  const bot=belt-.008,topw=W*.67,basew=W*.82;
  let cabin=[
  [rear,bot,basew],[rr,roof-.03,topw],[rr+.12,roof,topw*.97],[rf-.13,roof,topw*.97],[rf,roof-.035,topw],[front,bot,basew]
  ];
  // roof/window frame shell
  loft(cabin.map(([x,h,w],i)=>[[x,bot,-basew],[x,h,-w],[x,h+.014,0],[x,h,w],[x,bot,basew]]),body,.65);
- const side=(sg)=>{let pilot=pickup&&type.includes('ตอนเดียว')?-.02:(rear+front)/2-.03;let x0=rear+.095,x1=rr+.085,x2=rf-.06,x3=front-.09;
+ const side=(sg)=>{let pilot=singleCab?rear+.05:extendedCab?rear+.40:(rear+front)/2-.03;let x0=rear+.095,x1=rr+.085,x2=rf-.06,x3=front-.09;
  let sidept=(x,y)=>[x,y,sg*(basew-(basew-topw)*Math.max(0,Math.min(1,(y-bot)/(roof-bot)))+.009)];
  let b0=bot+.04,b1=roof-.095;
- if(x1<pilot){quad(sidept(x0,b0),sidept(x1,b1),sidept(pilot-.045,b1),sidept(pilot-.045,b0),glass,.75)}
- quad(sidept(pilot+.045,b0),sidept(pilot+.045,b1),sidept(x2,b1),sidept(x3,b0),glass,.7);
- for(let x of [pilot-.16,front-.28])if(x>rear+.08)box(x,bot-.14,sg*(W+.008),.21,.034,.032,silver,.8);
+ // The extended cab has a short quarter window and a larger front door.
+ if(!singleCab&&x1<pilot){quad(sidept(x0,b0),sidept(x1,b1),sidept(pilot-.045,b1),sidept(pilot-.045,b0),glass,.75)}
+ if(singleCab){quad(sidept(x0,b0),sidept(x1,b1),sidept(x2,b1),sidept(x3,b0),glass,.7)}
+ else quad(sidept(pilot+.045,b0),sidept(pilot+.045,b1),sidept(x2,b1),sidept(x3,b0),glass,.7);
+ const handles=pickup?(singleCab?[rear+.15]:extendedCab?[pilot+.13]:[pilot-.16,pilot+.13]):[pilot-.16,front-.28];
+ for(let x of handles)if(x>rear+.08)box(x,bot-.14,sg*(W+.008),.17,.034,.032,silver,.8);
+ if(pickup){
+   // Distinct front/rear door shut lines; a single-cab door ends at the back of its cabin.
+   const seam=(x,y0,y1)=>box(x,(y0+y1)/2,sg*(W+.002),.014,y1-y0,.010,dark,.12);
+   const bottom=bot-.67,upper=bot-.075;
+   seam(rear+.09,bottom,upper);
+   if(!singleCab)seam(pilot,bottom,upper);
+   seam(front-.04,bottom,upper);
+   box((rear+front)/2,bottom,sg*(W+.001),front-rear-.13,.012,.010,dark,.12);
+ }
+
  box(front-.18,bot+.11,sg*(W+.11),.23,.12,.19,body,.65);
  // lower skirt and slim side seams
  box(0,.40,sg*(W*.96),Math.max(.4,2*wX-2*R-.09),.08,.07,dark,.2);
  };side(1);side(-1);
  function screen(ax,ay,bx,by,sgn){quad([ax,ay,-basew*.94],[bx,by,-topw*.92],[bx,by,topw*.92],[ax,ay,basew*.94],glass,.8)}
  screen(front+.005,bot+.035,rf+.007,roof-.082,1);screen(rear-.006,bot+.035,rr-.007,roof-.082,-1);
- if(pickup){box((-L+rear)/2,belt+.01,0,Math.max(.5,rear+L-.17),.065,W*1.42,dark,.25);for(let s of [-1,1])box((-L+rear)/2,belt+.075,s*W*.86,rear+L-.13,.15,W*.23,body,.65)}
+ if(pickup){const bedLen=rear+L-.17,bedCenter=(-L+rear)/2;box(bedCenter,belt+.01,0,Math.max(.5,bedLen),.065,W*1.42,dark,.25);for(let s of [-1,1])box(bedCenter,belt+.075,s*W*.86,rear+L-.13,.15,W*.23,body,.65);box(-L+.10,belt+.074,0,.13,.15,W*1.72,body,.65);for(let i=-3;i<=3;i++)box(bedCenter,belt+.05,i*W*.17,bedLen-.14,.025,.036,[.13,.14,.15],.20)}
  // bumpers, lights and front grille
  box(L-.055,.58,0,.12,.18,W*1.67,classic?silver:dark,.5);box(-L+.055,.57,0,.16,.17,W*1.68,classic?silver:dark,.5);
  box(L-.02,top(L)-.20,0,.04,classic?.20:.15,W*1.08,dark,.2);
@@ -340,7 +354,7 @@ function warningModal(){modal('ไฟเตือนและอาการผ�
 function exportCSV(){let c=car();if(!c)return toast('กรุณาเพิ่มรถก่อน');let rows=[['วันที่','เลขไมล์','อู่','ระบบ','รายการ','การดำเนินการ','ค่าใช้จ่าย (บาท)','กำหนดเลขไมล์','กำหนดวันที่','วันหมดประกัน','หมายเหตุ']];for(let j of activeJobs(c).filter(x=>x.status==='done'))for(let l of j.lines.filter(l=>l.done!==false))rows.push([j.date,j.km,j.shop,SYSTEMS[l.system].name,l.item,l.action,l.cost,l.nextKm,l.nextDate,l.warranty,l.notes]);let safe=x=>{let v=String(x??'');if(/^[=+\-@\t\r]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};dl('CarBuddy-history.csv','\uFEFF'+rows.map(r=>r.map(safe).join(',')).join('\r\n'),'text/csv;charset=utf-8');toast('ส่งออกประวัติแล้ว')}
 function backup(){dl('CarBuddy-backup-'+today()+'.json',JSON.stringify(state,null,2),'application/json');toast('สำรองข้อมูลแล้ว')}
 function validBackup(x){if(!x||x.v!==1||!Array.isArray(x.cars)||!Array.isArray(x.jobs)||!Array.isArray(x.docs)||!x.rules||typeof x.rules!=='object'||Array.isArray(x.rules))return false;let ids=new Set();for(let c of x.cars){if(!c||typeof c.id!=='string'||!/^[a-z0-9]+$/.test(c.id)||ids.has(c.id)||typeof c.brand!=='string'||typeof c.model!=='string'||typeof c.fuel!=='string'||!TYPES.includes(c.type)||!/^#[0-9a-f]{6}$/i.test(c.color)||!Number.isFinite(c.km)||c.km<0)return false;ids.add(c.id)}for(let j of x.jobs){if(!j||!ids.has(j.car)||!/^[a-z0-9]+$/.test(j.id)||!/^\d{4}-\d{2}-\d{2}$/.test(j.date)||!Number.isFinite(j.km)||j.km<0||!['pending','working','done'].includes(j.status)||!Array.isArray(j.lines)||j.lines.some(l=>!l||!Number.isInteger(l.system)||l.system<0||l.system>22||typeof l.item!=='string'||typeof l.action!=='string'||!Number.isFinite(Number(l.cost))||Number(l.cost)<0)||j.receipt&&!/^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(j.receipt))return false}for(let d of x.docs){if(!d||!ids.has(d.car)||!/^[a-z0-9]+$/.test(d.id)||typeof d.name!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(d.date))return false}for(let k of Object.keys(x.rules)){try{let [id,s,it]=JSON.parse(k);if(!ids.has(id)||!Number.isInteger(s)||s<0||s>22||typeof it!=='string'||!x.rules[k]||typeof x.rules[k]!=='object')return false}catch{return false}}return true}
-function settingsModal(){modal('ตั้งค่า','<div class="card"><h3>การแจ้งเตือน</h3><form id="prefForm"><div class="grid2">'+selectField('แจ้งก่อน (วัน)','prefDays',['30','15','7','1'],String(state.pref.days))+selectField('แจ้งก่อน (กม.)','prefKm',['1000','500','200','100'],String(state.pref.km))+'</div>'+selectField('รูปแบบปี','prefYear',['BE','CE'],state.pref.year)+selectField('หน่วยแรงดันที่ใช้บันทึก','prefPsi',['PSI','Bar','kPa'],state.pref.psi)+'<button class="primary full">บันทึกการตั้งค่า</button></form></div><div class="card"><h3>จัดการรถและข้อมูล</h3><button class="item itembutton" onclick="closeModal();carModal(car()?.id)">จัดการรถของฉัน <span class="spacer"></span>›</button><button class="item itembutton" onclick="docsModal()">เอกสารรถ / วันหมดอายุ <span class="spacer"></span>›</button><button class="item itembutton" onclick="calendarModal()">ส่งออกปฏิทิน (.ics) <span class="spacer"></span>›</button><button class="item itembutton" onclick="backup()">สำรองข้อมูล JSON <span class="spacer"></span>›</button><label class="item">กู้คืนจากไฟล์สำรอง <input type="file" accept=".json,application/json" id="restore" style="max-width:180px"></label><button class="item itembutton" onclick="exportCSV()">ส่งออกประวัติ CSV <span class="spacer"></span>›</button><button class="item itembutton" onclick="showEdits()">ประวัติการแก้ไข <span class="spacer"></span>›</button></div><div class="card"><h3>เกี่ยวกับรู้ใจรถ</h3><p class="muted">V0.4 ต้นแบบสำหรับทดสอบ · ข้อมูลบันทึกบนเบราว์เซอร์นี้ ไม่ได้ส่งข้อมูลไป GitHub หรือเซิร์ฟเวอร์ ไม่มีระบบบัญชีหรือซิงก์ข้ามเครื่อง จึงควรสำรองข้อมูลเป็นระยะ</p><p class="muted">โมเดลตัวแทนสร้างใหม่ด้วย WebGL มี 10 ประเภทตัวถัง รายละเอียดสเปกต้องกรอกเองจากคู่มือรถจริง การแจ้งเตือนทำงานเมื่อเปิดแอป</p></div>');
+function settingsModal(){modal('ตั้งค่า','<div class="card"><h3>การแจ้งเตือน</h3><form id="prefForm"><div class="grid2">'+selectField('แจ้งก่อน (วัน)','prefDays',['30','15','7','1'],String(state.pref.days))+selectField('แจ้งก่อน (กม.)','prefKm',['1000','500','200','100'],String(state.pref.km))+'</div>'+selectField('รูปแบบปี','prefYear',['BE','CE'],state.pref.year)+selectField('หน่วยแรงดันที่ใช้บันทึก','prefPsi',['PSI','Bar','kPa'],state.pref.psi)+'<button class="primary full">บันทึกการตั้งค่า</button></form></div><div class="card"><h3>จัดการรถและข้อมูล</h3><button class="item itembutton" onclick="closeModal();carModal(car()?.id)">จัดการรถของฉัน <span class="spacer"></span>›</button><button class="item itembutton" onclick="docsModal()">เอกสารรถ / วันหมดอายุ <span class="spacer"></span>›</button><button class="item itembutton" onclick="calendarModal()">ส่งออกปฏิทิน (.ics) <span class="spacer"></span>›</button><button class="item itembutton" onclick="backup()">สำรองข้อมูล JSON <span class="spacer"></span>›</button><label class="item">กู้คืนจากไฟล์สำรอง <input type="file" accept=".json,application/json" id="restore" style="max-width:180px"></label><button class="item itembutton" onclick="exportCSV()">ส่งออกประวัติ CSV <span class="spacer"></span>›</button><button class="item itembutton" onclick="showEdits()">ประวัติการแก้ไข <span class="spacer"></span>›</button></div><div class="card"><h3>เกี่ยวกับรู้ใจรถ</h3><p class="muted">V0.5 ต้นแบบสำหรับทดสอบ · ข้อมูลบันทึกบนเบราว์เซอร์นี้ ไม่ได้ส่งข้อมูลไป GitHub หรือเซิร์ฟเวอร์ ไม่มีระบบบัญชีหรือซิงก์ข้ามเครื่อง จึงควรสำรองข้อมูลเป็นระยะ</p><p class="muted">โมเดลตัวแทนสร้างใหม่ด้วย WebGL มี 11 ประเภทตัวถัง รายละเอียดสเปกต้องกรอกเองจากคู่มือรถจริง การแจ้งเตือนทำงานเมื่อเปิดแอป</p></div>');
  $('prefForm').onsubmit=e=>{e.preventDefault();state.pref={days:num($('prefDays').value),km:num($('prefKm').value),year:$('prefYear').value,psi:$('prefPsi').value};save();closeModal();render();toast('บันทึกการตั้งค่าแล้ว')};
  $('restore').onchange=e=>{let f=e.target.files[0];if(!f)return;if(f.size>12*1024*1024)return alert('ไฟล์สำรองใหญ่เกินไป');let r=new FileReader();r.onload=()=>{try{let x=JSON.parse(r.result);if(!validBackup(x))throw Error('invalid');if(!confirm('แทนที่ข้อมูลปัจจุบันทั้งหมดด้วยไฟล์สำรอง?'))return;state={...fresh(),...x,pref:{...fresh().pref,...x.pref},read:Array.isArray(x.read)?x.read:[],edits:Array.isArray(x.edits)?x.edits:[],checks:x.checks&&typeof x.checks==='object'?x.checks:{}};save();closeModal();changePage('car');toast('กู้คืนข้อมูลแล้ว')}catch{alert('ไฟล์ข้อมูลไม่ถูกต้อง ไม่ได้กู้คืน')}};r.readAsText(f)}}
 function showEdits(){modal('ประวัติการแก้ไข',state.edits.length?state.edits.slice().reverse().map(e=>'<div class="item"><div class="main"><strong>'+esc(e.before.shop||'ใบแจ้งซ่อม')+'</strong><div class="desc">'+esc(e.at)+' · '+datefmt(e.before.date)+' · '+fmt(e.before.km)+' กม.</div></div><span class="tag">'+e.before.lines.length+' รายการ</span></div>').join(''):empty('ยังไม่มีการแก้ไขใบแจ้งซ่อม','history'))}
